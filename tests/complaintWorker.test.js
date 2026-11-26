@@ -1,4 +1,4 @@
-import { SendEmailCommand, TooManyRequestsException } from '@aws-sdk/client-sesv2';
+import { SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { DeleteMessageCommand, GetQueueAttributesCommand, GetQueueUrlCommand, ReceiveMessageCommand } from '@aws-sdk/client-sqs';
 import { expect } from 'chai';
 import f from 'fastify';
@@ -72,16 +72,8 @@ describe('complaint queue workers', () => {
     expect(sesSend.firstCall.args[0].input.ConfigurationSetName).to.equal('complaints');
   });
 
-  it('retries explicit SES throttling within the original deadline', async () => {
-    sesSend.onFirstCall().rejects(new TooManyRequestsException({ $metadata: { httpStatusCode: 429 } }));
-    const queued = message();
-    expect(await processComplaintMessage(queued, false, log)).to.equal(queued);
-    expect(sesSend.calledTwice).to.equal(true);
-    expect(sesSend.secondCall.args[1].abortSignal).to.equal(sesSend.firstCall.args[1].abortSignal);
-  });
-
-  it('leaves an uncertain SES send for SQS without retrying it in the same receive', async () => {
-    expect(await ses.config.maxAttempts()).to.equal(1);
+  it('leaves an exhausted SES send for SQS redelivery', async () => {
+    expect(await ses.config.maxAttempts()).to.equal(5);
     sesSend.onFirstCall().rejects(Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' }));
     await expectFailure(processComplaintMessage(message(), false, log));
     expect(sesSend.calledOnce).to.equal(true);

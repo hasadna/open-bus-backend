@@ -1,11 +1,10 @@
-import { SESv2Client, SESv2ServiceException, SendEmailCommand } from '@aws-sdk/client-sesv2';
-import { setTimeout } from 'node:timers/promises';
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 
 import type { ComplaintData } from '../../types.js';
 import { complaintTemplate } from './templates/complaint.js';
 import { resolveLanguage } from './templates/shared.js';
 
-export const ses = new SESv2Client({ maxAttempts: 1 });
+export const ses = new SESv2Client({ maxAttempts: 5 });
 export const simulatorRecipients = {
   success: 'success@simulator.amazonses.com',
   bounce: 'bounce@simulator.amazonses.com',
@@ -38,19 +37,9 @@ export async function sendEmail(
     ...(configurationSet ? { ConfigurationSetName: configurationSet } : {}),
   });
   const signal = AbortSignal.timeout(15_000);
-  for (let attempt = 1; ; attempt++) {
-    signal.throwIfAborted();
-    try {
-      const { MessageId } = await ses.send(command, { abortSignal: signal });
-      if (!MessageId) throw new Error('SES response omitted email ID');
-      return MessageId;
-    } catch (error) {
-      // An uncertain SendEmail outcome may already have produced an email.
-      const throttled = error instanceof SESv2ServiceException && ['TooManyRequestsException', 'ThrottlingException'].includes(error.name);
-      if (!throttled || attempt === 3) throw error;
-      await setTimeout(1_000 * attempt, undefined, { signal });
-    }
-  }
+  const { MessageId } = await ses.send(command, { abortSignal: signal });
+  if (!MessageId) throw new Error('SES response omitted email ID');
+  return MessageId;
 }
 
 export async function sendComplaintEmail(data: ComplaintData, debug: boolean | 'bounce' = false) {
