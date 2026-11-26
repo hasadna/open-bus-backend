@@ -1,4 +1,9 @@
+import { Format } from 'typebox/format';
+
+import { isValidIsraeliId } from '../utils/idValidator.js';
 import { optionalObject, Type } from './index.js';
+
+Format.Set('israeli-id', isValidIsraeliId);
 
 const numberOnly = /^[0-9]+$/u;
 const hebrewName = /^[א-ת\s'"()-]+$/u;
@@ -49,7 +54,7 @@ export const complaintFormSchema = Type.Object(
     firstName: Type.String({ minLength: 1, maxLength: 100, examples: ['פרטי'] }),
     lastName: Type.String({ minLength: 1, maxLength: 100, examples: ['משפחה'] }),
     id: Type.Optional(
-      Type.Union([Type.String({ minLength: 9, maxLength: 9, pattern: numberOnly.source }), Type.Literal(''), Type.Null()], {
+      Type.Union([Type.String({ minLength: 9, maxLength: 9, pattern: numberOnly.source, format: 'israeli-id' }), Type.Literal(''), Type.Null()], {
         examples: ['123456782'],
       }),
     ),

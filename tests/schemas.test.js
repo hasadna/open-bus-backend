@@ -5,10 +5,11 @@ import { describe, it } from 'mocha';
 import { swaggerConfig } from '../src/config/swagger.config.js';
 import { registerRoutes } from '../src/routes/index.js';
 import { createIssueSchema } from '../src/schemas/issues.schema.js';
+import { isValidIsraeliId } from '../src/utils/idValidator.js';
 
 describe('TypeBox route schemas', () => {
   it('registers model references and generates Swagger documentation', async () => {
-    const app = f();
+    const app = f({ ajv: { customOptions: { formats: { 'israeli-id': isValidIsraeliId } } } });
     try {
       await app.register(import('@fastify/swagger'), swaggerConfig);
       registerRoutes(app);
@@ -71,7 +72,7 @@ describe('TypeBox route schemas', () => {
   });
 
   it('validates complaint fields through registered model references', async () => {
-    const app = f();
+    const app = f({ ajv: { customOptions: { formats: { 'israeli-id': isValidIsraeliId } } } });
     try {
       registerRoutes(app);
       await app.ready();

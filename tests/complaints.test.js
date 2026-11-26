@@ -9,6 +9,7 @@ import { ses } from '../src/jobs/complaints/delivery.js';
 import { clearComplaintQueueCache, sqs } from '../src/jobs/complaints/queue.js';
 import { startComplaintWorkers } from '../src/jobs/complaints/worker.js';
 import { registerRoutes } from '../src/routes/index.js';
+import { isValidIsraeliId } from '../src/utils/idValidator.js';
 import { data, train } from './complaintFixture.js';
 
 describe('sendComplaint', () => {
@@ -33,7 +34,7 @@ describe('sendComplaint', () => {
     sourceAttributes = { Attributes: { RedrivePolicy: JSON.stringify({ deadLetterTargetArn: dlqArn, maxReceiveCount: '5' }) } };
     sendMessage = send.withArgs(sinon.match.instanceOf(SendMessageCommand)).resolves({ MessageId: 'message-123' });
     sesSend = sinon.stub(ses, 'send').rejects(new Error('HTTP must not call SES'));
-    app = f();
+    app = f({ ajv: { customOptions: { formats: { 'israeli-id': isValidIsraeliId } } } });
     registerRoutes(app);
     await app.ready();
   });
@@ -334,6 +335,19 @@ describe('sendComplaint', () => {
   it('limits complaint details to 400 characters', async () => {
     expect((await submit(undefined, { data: { ...data, details: 'a'.repeat(400) } })).statusCode).to.equal(202);
     expect((await submit(undefined, { data: { ...data, details: 'a'.repeat(401) } })).statusCode).to.equal(400);
+  });
+
+  it('validates the Israeli ID checksum before queueing', async () => {
+    for (const id of ['123456782', '000000018']) {
+      expect((await submit({ 'pair-key': randomUUID() }, { data: { ...data, id } })).statusCode).to.equal(202);
+    }
+    sendMessage.resetHistory();
+    for (const id of ['123456789', '000000000', '12345678', '12345678a']) {
+      const response = await submit({ 'pair-key': randomUUID() }, { data: { ...data, id } });
+      expect(response.statusCode).to.equal(400);
+    }
+    expect(sendMessage.called).to.equal(false);
+    expect((await submit({ 'pair-key': randomUUID() }, { data: { ...data, id: '', passport: 'AB123456' } })).statusCode).to.equal(202);
   });
 
   it('limits passports to 10 characters', async () => {
