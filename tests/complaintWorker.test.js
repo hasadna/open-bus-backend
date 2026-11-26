@@ -55,7 +55,7 @@ describe('complaint queue workers', () => {
 
   it('sends the complaint and returns it for acknowledgement', async () => {
     const queued = message();
-    expect(await processComplaintMessage(queued, false, log)).to.equal(queued);
+    expect(await processComplaintMessage(queued, log)).to.equal(queued);
     const command = sesSend.firstCall.args[0];
     expect(command).to.be.instanceOf(SendEmailCommand);
     expect(command.input.FromEmailAddress).to.equal(process.env.SES_EMAIL);
@@ -68,14 +68,14 @@ describe('complaint queue workers', () => {
 
   it('preserves an optional SES configuration set', async () => {
     process.env.SES_CONFIGURATION_SET = 'complaints';
-    await processComplaintMessage(message(), false, log);
+    await processComplaintMessage(message(), log);
     expect(sesSend.firstCall.args[0].input.ConfigurationSetName).to.equal('complaints');
   });
 
   it('leaves an exhausted SES send for SQS redelivery', async () => {
     expect(await ses.config.maxAttempts()).to.equal(5);
     sesSend.onFirstCall().rejects(Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' }));
-    await expectFailure(processComplaintMessage(message(), false, log));
+    await expectFailure(processComplaintMessage(message(), log));
     expect(sesSend.calledOnce).to.equal(true);
   });
 
@@ -83,34 +83,27 @@ describe('complaint queue workers', () => {
     const queued = message();
     const accepted = new LRUCache({ max: 10 });
     sesSend.onFirstCall().rejects(new Error('SES unavailable'));
-    await expectFailure(processComplaintMessage(queued, false, log, accepted));
-    expect(await processComplaintMessage(queued, false, log, accepted)).to.equal(queued);
+    await expectFailure(processComplaintMessage(queued, log, accepted));
+    expect(await processComplaintMessage(queued, log, accepted)).to.equal(queued);
 
     const redelivered = { ...queued, ReceiptHandle: 'new-receipt' };
-    expect(await processComplaintMessage(redelivered, false, log, accepted)).to.equal(redelivered);
-    expect(await processComplaintMessage(redelivered, true, log, accepted)).to.equal(redelivered);
+    expect(await processComplaintMessage(redelivered, log, accepted)).to.equal(redelivered);
     expect(sesSend.callCount).to.equal(2);
   });
 
   for (const lang of ['he', 'en', 'ru', 'ar']) {
-    it(`preserves ${lang} and localizes the DLQ notification`, async () => {
+    it(`preserves ${lang} in the target email`, async () => {
       const queued = message({ pairKey: randomUUID(), data: { ...data, lang } });
-      await processComplaintMessage(queued, false, log);
+      await processComplaintMessage(queued, log);
       const target = sesSend.firstCall.args[0].input;
       expect(target.EmailTags).to.deep.include({ Name: 'lang', Value: lang });
       expect(target.Content.Simple.Body.Html.Data).to.include('lang="he" dir="rtl"');
-      await processComplaintMessage(queued, true, log);
-      const notification = sesSend.secondCall.args[0].input;
-      expect(notification.Destination.ToAddresses).to.deep.equal([data.email]);
-      expect(notification.Content.Simple.Body.Html.Data).to.include(`lang="${lang}"`);
-      expect(notification.Content.Simple.Body.Text.Data).to.include('message-123');
-      expect(notification.EmailTags).to.deep.include({ Name: 'purpose', Value: 'complaint_failure_notification' });
     });
   }
 
   it('sends the debug complaint directly to the submitter in one SES request', async () => {
     const queued = message({ pairKey: randomUUID(), data, debug: true });
-    expect(await processComplaintMessage(queued, false, log)).to.equal(queued);
+    expect(await processComplaintMessage(queued, log)).to.equal(queued);
     expect(sesSend.calledOnce).to.equal(true);
     const complaint = sesSend.firstCall.args[0].input;
     expect(complaint.Destination.ToAddresses).to.deep.equal([data.email]);
@@ -119,39 +112,21 @@ describe('complaint queue workers', () => {
     expect(complaint.Content.Simple.Body.Text.Data).to.include(data.details);
   });
 
-  it('leaves a failed debug complaint for redrive and notifies the submitter from the DLQ', async () => {
+  it('leaves a failed debug complaint for redrive', async () => {
     sesSend.onFirstCall().rejects(new Error('SES unavailable'));
     const queued = message({ pairKey: randomUUID(), data, debug: true });
-    await expectFailure(processComplaintMessage(queued, false, log));
+    await expectFailure(processComplaintMessage(queued, log));
     expect(log.error.calledOnce).to.equal(true);
-    expect(await processComplaintMessage(queued, true, log)).to.equal(queued);
-    expect(sesSend.secondCall.args[0].input.Destination.ToAddresses).to.deep.equal([data.email]);
   });
 
-  it('leaves a bounce debug complaint for redrive and sends its DLQ notification to the submitter', async () => {
+  it('leaves a bounce debug complaint for redrive', async () => {
     const queued = message({ pairKey: randomUUID(), data, debug: 'bounce' });
     const accepted = new LRUCache({ max: 10 });
-    expect(await processComplaintMessage(queued, false, log, accepted)).to.equal(undefined);
-    expect(await processComplaintMessage(queued, false, log, accepted)).to.equal(undefined);
+    expect(await processComplaintMessage(queued, log, accepted)).to.equal(undefined);
+    expect(await processComplaintMessage(queued, log, accepted)).to.equal(undefined);
     expect(sesSend.calledOnce).to.equal(true);
     expect(sesSend.firstCall.args[0].input.Destination.ToAddresses).to.deep.equal([simulatorRecipients.bounce]);
     expect(log.error.called).to.equal(false);
-    expect(await processComplaintMessage(queued, true, log, accepted)).to.equal(queued);
-    const notification = sesSend.secondCall.args[0].input;
-    expect(notification.Destination.ToAddresses).to.deep.equal([data.email]);
-    expect(notification.EmailTags).to.deep.include({ Name: 'purpose', Value: 'complaint_failure_notification' });
-  });
-
-  it('describes a debug DLQ notification as a delivery test', async () => {
-    const queued = message({ pairKey: randomUUID(), data: { ...data, lang: 'en' }, debug: 'bounce' });
-    await processComplaintMessage(queued, true, log);
-    const { Subject, Body } = sesSend.firstCall.args[0].input.Content.Simple;
-    expect(Subject.Data).to.equal('Open Bus complaint delivery test failed');
-    for (const part of [Body.Text, Body.Html]) {
-      expect(part.Data).to.include('simulated delivery test');
-      expect(part.Data).not.to.include('Ministry of Transport');
-      expect(part.Data).not.to.include('try submitting');
-    }
   });
 
   for (const failure of ['rejected request', 'missing SES ID', 'missing sender', 'missing target']) {
@@ -160,20 +135,11 @@ describe('complaint queue workers', () => {
       if (failure === 'missing SES ID') sesSend.resolves({});
       if (failure === 'missing sender') delete process.env.SES_EMAIL;
       if (failure === 'missing target') delete process.env.SES_COMPLAINTS_EMAIL;
-      await expectFailure(processComplaintMessage(message(), false, log));
+      await expectFailure(processComplaintMessage(message(), log));
       expect(send.called).to.equal(false);
       expect(log.error.calledOnce).to.equal(true);
     });
   }
-
-  it('deletes a DLQ message after one failed notification without requeueing', async () => {
-    sesSend.rejects(new Error('SES unavailable'));
-    const queued = message();
-    expect(await processComplaintMessage(queued, true, log)).to.equal(queued);
-    expect(sesSend.calledOnce).to.equal(true);
-    expect(log.error.calledOnce).to.equal(true);
-    expect(send.called).to.equal(false);
-  });
 
   for (const [name, payload] of [
     ['null', null],
@@ -181,11 +147,9 @@ describe('complaint queue workers', () => {
     ['invalid email', { pairKey: randomUUID(), data: { ...data, email: 'invalid' } }],
     ['invalid debug flag', { pairKey: randomUUID(), data, debug: 'true' }],
   ]) {
-    it(`redrives invalid source payloads and discards invalid DLQ payloads: ${name}`, async () => {
-      await expectFailure(processComplaintMessage(message(payload), false, log));
+    it(`redrives invalid source payloads: ${name}`, async () => {
+      await expectFailure(processComplaintMessage(message(payload), log));
       expect(send.called).to.equal(false);
-      const queued = message(payload);
-      expect(await processComplaintMessage(queued, true, log)).to.equal(queued);
       expect(sesSend.called).to.equal(false);
       expect(send.called).to.equal(false);
     });
@@ -193,9 +157,8 @@ describe('complaint queue workers', () => {
 
   it('handles malformed JSON without sending email', async () => {
     const queued = { ...message(), Body: '{broken' };
-    await expectFailure(processComplaintMessage(queued, false, log));
+    await expectFailure(processComplaintMessage(queued, log));
     expect(send.called).to.equal(false);
-    expect(await processComplaintMessage(queued, true, log)).to.equal(queued);
     expect(sesSend.called).to.equal(false);
     expect(send.called).to.equal(false);
   });
@@ -205,7 +168,7 @@ describe('complaint queue workers', () => {
       const queued = message();
       delete queued[field];
       try {
-        await processComplaintMessage(queued, false, log);
+        await processComplaintMessage(queued, log);
         expect.fail('Expected invalid metadata to fail');
       } catch (error) {
         expect(error.message).to.include('receipt handle or message ID');
@@ -224,20 +187,20 @@ describe('complaint queue workers', () => {
     expect(failed).to.equal(true);
   }
 
-  async function consumeOne(deadLetter = false, queued = message()) {
+  async function consumeOne(queued = message()) {
     let deliver;
     const delivered = new Promise((resolve) => {
       deliver = resolve;
     });
     send.withArgs(sinon.match.instanceOf(ReceiveMessageCommand)).callsFake((command) => {
-      if (command.input.QueueUrl === (deadLetter ? 'dlq' : 'complaints')) {
+      if (command.input.QueueUrl === 'complaints') {
         return delivered.then(() => ({ Messages: [queued] }));
       }
       return Promise.resolve({});
     });
     const app = f();
     const consumers = await startComplaintWorkers(app);
-    const consumer = consumers[deadLetter ? 1 : 0];
+    const consumer = consumers[0];
     return { app, consumers, consumer, deliver };
   }
 
@@ -270,7 +233,7 @@ describe('complaint queue workers', () => {
 
   it('leaves simulated bounces unacknowledged without emitting a processing error', async () => {
     const queued = message({ pairKey: randomUUID(), data, debug: 'bounce' });
-    const { app, consumer, deliver } = await consumeOne(false, queued);
+    const { app, consumer, deliver } = await consumeOne(queued);
     const processingError = sinon.spy();
     consumer.on('processing_error', processingError);
     const processed = once(consumer, 'response_processed');
@@ -285,24 +248,9 @@ describe('complaint queue workers', () => {
     }
   });
 
-  it('acknowledges DLQ messages even when the user notification fails', async () => {
-    sesSend.rejects(new Error('SES unavailable'));
-    const { app, consumer, deliver } = await consumeOne(true);
-    const processed = once(consumer, 'message_processed');
-    deliver();
-    try {
-      await processed;
-      const deletion = send.getCalls().find((call) => call.args[0] instanceof DeleteMessageCommand);
-      expect(deletion.args[0].input.QueueUrl).to.equal('dlq');
-      expect(sesSend.calledOnce).to.equal(true);
-    } finally {
-      await app.close();
-    }
-  });
-
-  it('surfaces deletion errors without immediately resending email', async () => {
+  it('leaves accepted messages for manual review if deletion fails', async () => {
     send.withArgs(sinon.match.instanceOf(DeleteMessageCommand)).rejects(new Error('Delete failed'));
-    const { app, consumer, deliver } = await consumeOne(true);
+    const { app, consumer, deliver } = await consumeOne();
     // error is an EventEmitter special event, so listen directly rather than using once().
     const failed = new Promise((resolve) => consumer.once('error', resolve));
     deliver();
@@ -310,12 +258,14 @@ describe('complaint queue workers', () => {
       const error = await failed;
       expect(error.message).to.include('Delete failed');
       expect(sesSend.calledOnce).to.equal(true);
+      expect(send.getCalls().filter((call) => call.args[0] instanceof ReceiveMessageCommand).map((call) => call.args[0].input.QueueUrl))
+        .to.deep.equal(['complaints']);
     } finally {
       await app.close();
     }
   });
 
-  it('polls both queues and waits for their final polls on close', async function () {
+  it('polls only the source queue and waits for its final poll on close', async function () {
     this.timeout(5_000);
     const polls = [];
     send.withArgs(sinon.match.instanceOf(ReceiveMessageCommand)).callsFake(
@@ -326,7 +276,7 @@ describe('complaint queue workers', () => {
     );
     const app = f();
     const consumers = await startComplaintWorkers(app);
-    expect(polls.map((poll) => poll.command.input.QueueUrl)).to.deep.equal(['complaints', 'dlq']);
+    expect(polls.map((poll) => poll.command.input.QueueUrl)).to.deep.equal(['complaints']);
     for (const poll of polls) {
       expect(poll.command.input).to.include({ MaxNumberOfMessages: 1, WaitTimeSeconds: 20, VisibilityTimeout: 60 });
     }
@@ -373,13 +323,13 @@ describe('complaint queue workers', () => {
     try {
       await startComplaintWorkers(app);
       await new Promise((resolve) => setImmediate(resolve));
-      expect(receive.callCount).to.equal(2);
+      expect(receive.callCount).to.equal(1);
       await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(receive.callCount).to.equal(2);
+      expect(receive.callCount).to.equal(1);
       await new Promise((resolve) => setTimeout(resolve, 5_000));
-      expect(receive.callCount).to.equal(4);
+      expect(receive.callCount).to.equal(2);
       await app.close();
-      expect(receive.callCount).to.equal(4);
+      expect(receive.callCount).to.equal(2);
     } finally {
       await app.close();
     }

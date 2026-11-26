@@ -87,8 +87,9 @@ resource "aws_cloudformation_stack" "ses_archive" {
 }
 
 resource "aws_sqs_queue" "complaints_dlq" {
-  name                    = "complaints-dlq"
-  sqs_managed_sse_enabled = true
+  name                      = "complaints-dlq"
+  sqs_managed_sse_enabled   = true
+  message_retention_seconds = 1209600
 }
 
 resource "aws_sqs_queue" "complaints" {
