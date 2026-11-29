@@ -27,7 +27,6 @@ export async function createServer() {
           }
         : undefined,
     },
-    trustProxy: true,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   await fastify.register(rateLimit, { global: true, ...rateLimitConfig.global });
