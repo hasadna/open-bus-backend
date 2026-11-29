@@ -8,7 +8,7 @@ import { registerRoutes } from '../src/routes/index.js';
 
 describe('rate limits', () => {
   it('enforces the default and submission limits separately for each client IP', async () => {
-    const env = sinon.stub(process, 'env').value({ ...process.env, NODE_ENV: 'production', LOG_LEVEL: 'silent', TRUSTED_PROXIES: '10.0.0.1' });
+    const env = sinon.stub(process, 'env').value({ ...process.env, NODE_ENV: 'production', LOG_LEVEL: 'silent' });
     let app;
     try {
       app = await createServer();
@@ -20,8 +20,7 @@ describe('rate limits', () => {
           method: 'POST',
           url,
           payload: {},
-          remoteAddress: '10.0.0.1',
-          headers: { 'x-forwarded-for': clientIp },
+          remoteAddress: clientIp,
         });
 
       for (const [url, status] of [
@@ -38,7 +37,7 @@ describe('rate limits', () => {
         expect((await submit(url, '192.0.2.20')).statusCode).to.equal(status);
       }
 
-      const get = (url, clientIp = '192.0.2.10') => app.inject({ url, remoteAddress: '10.0.0.1', headers: { 'x-forwarded-for': clientIp } });
+      const get = (url, clientIp = '192.0.2.10') => app.inject({ url, remoteAddress: clientIp });
 
       const docs = await get('/docs/json');
       expect(docs.statusCode).to.equal(200);
