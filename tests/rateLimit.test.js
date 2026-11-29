@@ -62,6 +62,9 @@ describe('rate limits', () => {
     try {
       app = await createServer();
       app.setErrorHandler(globalErrorHandler);
+      app.addHook('preValidation', async (request, reply) => {
+        if (request.headers['x-test-remove-ip-reset']) reply.removeHeader('x-ratelimit-reset');
+      });
       registerRoutes(app);
 
       let nextIp = 1;
@@ -92,6 +95,15 @@ describe('rate limits', () => {
 
       const email = 'reporter@example.com';
       for (const { url, status, payload } of routes) {
+        const withoutIpReset = await app.inject({
+          method: 'POST',
+          url,
+          payload: payload('fallback@example.com'),
+          headers: { 'x-test-remove-ip-reset': '1' },
+        });
+        expect(withoutIpReset.statusCode).to.equal(status);
+        expect(withoutIpReset.headers).to.include({ 'x-ratelimit-remaining': '4', 'x-ratelimit-reset': '60' });
+        expect((await submit(url, payload(`${email} `))).statusCode).to.equal(400);
         expect((await submit(url, payload(email, true))).statusCode).to.equal(400);
         for (let attempt = 0; attempt < 5; attempt += 1) {
           if (attempt === 4) clock.tick(1_000);

@@ -7,7 +7,7 @@ export function createEmailRateLimit(fastify: AppServer, getEmail: (request: Fas
   // The manual limiter can run alongside the automatic IP hook on the same request.
   const limit = fastify.createRateLimit({
     ...rateLimitConfig.submission,
-    keyGenerator: (request) => getEmail(request)?.toLowerCase() ?? '',
+    keyGenerator: (request) => getEmail(request)?.trim().toLowerCase() ?? '',
     allowList: (_request, key) => key === '',
   });
 
@@ -17,10 +17,11 @@ export function createEmailRateLimit(fastify: AppServer, getEmail: (request: Fas
 
     const ipRemaining = Number(reply.getHeader('x-ratelimit-remaining'));
     const ipReset = Number(reply.getHeader('x-ratelimit-reset'));
-    const tied = result.remaining === ipRemaining;
+    const hasIpQuota = Number.isFinite(ipRemaining) && Number.isFinite(ipReset);
+    const tied = hasIpQuota && result.remaining === ipRemaining;
     const reset = tied ? Math.max(ipReset, result.ttlInSeconds) : result.ttlInSeconds;
 
-    if (result.isExceeded || result.remaining < ipRemaining || (tied && reset > ipReset)) {
+    if (result.isExceeded || !hasIpQuota || result.remaining < ipRemaining || (tied && reset > ipReset)) {
       reply.headers({
         'x-ratelimit-limit': result.max,
         'x-ratelimit-remaining': result.remaining,

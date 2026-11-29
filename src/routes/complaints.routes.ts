@@ -7,7 +7,7 @@ import type { AppServer } from '../types.js';
 export function complaintsRoutes(fastify: AppServer) {
   const preHandler = createEmailRateLimit(
     fastify,
-    ({ body }) => (body as { data?: { personalDetails?: { email?: string } } }).data?.personalDetails?.email,
+    ({ body }) => (body as { data?: { personalDetails?: { email?: string } } } | undefined)?.data?.personalDetails?.email,
   );
   fastify.post('/send', { config: { rateLimit: rateLimitConfig.submission }, schema: sendComplaintSchema, preHandler }, sendComplaint);
 }
