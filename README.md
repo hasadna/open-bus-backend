@@ -97,7 +97,7 @@ docker run -it -p 3001:3001 \
 
 ## 🔗 API Endpoints
 
-The default rate limit is 100 requests per minute across routes. `POST /issues/create` and `POST /complaints/send` each have their own limit of five requests per minute. Each limit is tracked per client IPv4 address or IPv6 /64 subnet, per server instance. Excess requests return HTTP 429 with a `Retry-After` header.
+The default rate limit is 100 requests per minute across routes. `POST /issues/create` and `POST /complaints/send` each allow five requests per minute per client IPv4 address or IPv6 /64 subnet. Each submission route also allows five validated requests per minute per supplied email address across client IPs. Email matching is case-insensitive, and submissions without an email use the IP limit. All limits are tracked per server instance. The `X-RateLimit-*` headers report the quota with the fewest remaining requests and use the later reset time if both quotas are tied. Excess requests return HTTP 429 with a `Retry-After` header.
 
 ### 🩺 Health Check
 

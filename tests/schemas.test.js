@@ -10,6 +10,7 @@ describe('TypeBox route schemas', () => {
   it('registers model references and generates Swagger documentation', async () => {
     const app = f();
     try {
+      await app.register(import('@fastify/rate-limit'), { global: false });
       await app.register(import('@fastify/swagger'), swaggerConfig);
       registerRoutes(app);
       await app.ready();
@@ -64,6 +65,7 @@ describe('TypeBox route schemas', () => {
   it('validates complaint fields through registered model references', async () => {
     const app = f();
     try {
+      await app.register(import('@fastify/rate-limit'), { global: false });
       registerRoutes(app);
       await app.ready();
       const response = await app.inject({

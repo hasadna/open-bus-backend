@@ -51,6 +51,7 @@ describe('createIssue response serialization', () => {
     post = sinon.stub(ky, 'post');
 
     app = f();
+    await app.register(import('@fastify/rate-limit'), { global: false });
     loadModels(app);
     app.register(issuesRoutes, { prefix: 'issues' });
     await app.ready();
