@@ -97,13 +97,17 @@ docker run -it -p 3001:3001 \
 
 ## 🔗 API Endpoints
 
+The default rate limit is 100 requests per minute across routes. `POST /issues/create` and `POST /complaints/send` each allow five requests per minute per IPv4 address or IPv6 /64 subnet. IP-based limits use the address of the direct connection to Fastify. Clients connecting through the same reverse proxy can therefore share an IP quota.
+
+Each submission route also allows five validated requests per minute per supplied email address across IPs. Email quota keys are trimmed and matched case-insensitively. Submissions without an email use the IP limit. All limits are tracked per server instance. The `X-RateLimit-*` headers report the quota with the fewest remaining requests and use the later reset time if both quotas are tied. Excess requests return HTTP 429 with a `Retry-After` header.
+
 ### 🩺 Health Check
 
 - `GET /` → Returns server status
 
 ### 🐞 GitHub Issues
 
-- `POST /issues` → Create a new GitHub issue
+- `POST /issues/create` → Create a new GitHub issue
   - **Required:** `title`, `contactName`, `description`, `environment`, `expectedBehavior`, `actualBehavior`, `reproducibility`
   - **Optional:** `contactEmail`, `publishContactEmail` (boolean, default `false`; the email is posted in the public issue only when `true`), `attachments[]` (array of URLs), `debugContext` (URL/context of the page the report was filed from)
 
