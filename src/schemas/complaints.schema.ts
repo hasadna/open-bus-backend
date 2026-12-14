@@ -124,6 +124,7 @@ export const sendComplaintSchema = {
   response: {
     202: Type.Object({ success: Type.Boolean(), state: Type.String(), messageId: Type.String() }),
     400: Type.Ref('ErrorResponseModel'),
+    429: Type.Ref('ErrorResponseModel'),
     503: Type.Object({ success: Type.Boolean(), state: Type.String(), error: Type.String(), message: Type.String() }),
   },
 };

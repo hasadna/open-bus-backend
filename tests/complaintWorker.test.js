@@ -258,8 +258,12 @@ describe('complaint queue workers', () => {
       const error = await failed;
       expect(error.message).to.include('Delete failed');
       expect(sesSend.calledOnce).to.equal(true);
-      expect(send.getCalls().filter((call) => call.args[0] instanceof ReceiveMessageCommand).map((call) => call.args[0].input.QueueUrl))
-        .to.deep.equal(['complaints']);
+      expect(
+        send
+          .getCalls()
+          .filter((call) => call.args[0] instanceof ReceiveMessageCommand)
+          .map((call) => call.args[0].input.QueueUrl),
+      ).to.deep.equal(['complaints']);
     } finally {
       await app.close();
     }

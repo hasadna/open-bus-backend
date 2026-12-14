@@ -25,11 +25,7 @@ function parseComplaint(message: Message) {
 
 type AcceptedComplaints = LRUCache<string, 'accepted' | 'bounce'>;
 
-export async function processComplaintMessage(
-  message: Message,
-  log: FastifyBaseLogger,
-  acceptedComplaints?: AcceptedComplaints,
-) {
+export async function processComplaintMessage(message: Message, log: FastifyBaseLogger, acceptedComplaints?: AcceptedComplaints) {
   if (!message.ReceiptHandle || !message.MessageId) throw new Error('SQS message omitted receipt handle or message ID');
   const previous = acceptedComplaints?.get(message.MessageId);
   if (previous === 'accepted') return message;

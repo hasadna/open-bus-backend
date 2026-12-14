@@ -35,6 +35,7 @@ describe('sendComplaint', () => {
     sendMessage = send.withArgs(sinon.match.instanceOf(SendMessageCommand)).resolves({ MessageId: 'message-123' });
     sesSend = sinon.stub(ses, 'send').rejects(new Error('HTTP must not call SES'));
     app = f({ ajv: { customOptions: { formats: { 'israeli-id': isValidIsraeliId } } } });
+    await app.register(import('@fastify/rate-limit'), { global: false, allowList: () => true });
     registerRoutes(app);
     await app.ready();
   });
