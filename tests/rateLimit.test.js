@@ -5,6 +5,7 @@ import sinon from 'sinon';
 import { createServer } from '../src/config/server.config.js';
 import { globalErrorHandler } from '../src/middleware/errorHandler.js';
 import { registerRoutes } from '../src/routes/index.js';
+import { data } from './complaintFixture.js';
 
 describe('rate limits', () => {
   it('enforces the default and submission limits separately for each client IP', async () => {
@@ -25,7 +26,7 @@ describe('rate limits', () => {
 
       for (const [url, status] of [
         ['/issues/create', 400],
-        ['/complaints/send', 501],
+        ['/complaints/send', 400],
       ]) {
         for (let attempt = 0; attempt < 5; attempt += 1) {
           expect((await submit(url)).statusCode).to.equal(status);
@@ -68,7 +69,8 @@ describe('rate limits', () => {
       registerRoutes(app);
 
       let nextIp = 1;
-      const submit = (url, payload, remoteAddress = `192.0.2.${nextIp++}`) => app.inject({ method: 'POST', url, payload, remoteAddress });
+      const submit = (url, payload, remoteAddress = `192.0.2.${nextIp++}`) =>
+        app.inject({ method: 'POST', url, payload, remoteAddress, headers: { 'pair-key': '12345678-1234-4123-8123-123456789abc' } });
       const routes = [
         {
           url: '/issues/create',
@@ -89,7 +91,9 @@ describe('rate limits', () => {
         {
           url: '/complaints/send',
           status: 501,
-          payload: (email, invalid = false) => ({ data: { personalDetails: { email, firstName: invalid ? '' : undefined } } }),
+          payload: (email, invalid = false) => ({
+            data: { ...data, email: email ?? `fresh${nextIp}@example.com`, firstName: invalid ? '' : data.firstName },
+          }),
         },
       ];
 
@@ -99,7 +103,7 @@ describe('rate limits', () => {
           method: 'POST',
           url,
           payload: payload('fallback@example.com'),
-          headers: { 'x-test-remove-ip-reset': '1' },
+          headers: { 'x-test-remove-ip-reset': '1', 'pair-key': '12345678-1234-4123-8123-123456789abc' },
         });
         expect(withoutIpReset.statusCode).to.equal(status);
         expect(withoutIpReset.headers).to.include({ 'x-ratelimit-remaining': '4', 'x-ratelimit-reset': '60' });
