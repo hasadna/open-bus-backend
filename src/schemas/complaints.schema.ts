@@ -121,16 +121,25 @@ export const sendComplaintSchema = {
   operationId: 'complaintsSendPost',
   tags: ['Complaints'],
   summary: 'Send a complaint',
-  description: 'Complaint submission is not available yet',
+  description:
+    'Queues a complaint for background SES delivery. Repeat requests with the same UUID, email, and debug flag return the cached acceptance.',
   headers: Type.Object({
     'idempotency-key': Type.String({ pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }),
   }),
   body: Type.Object({
+    debug: Type.Optional(
+      Type.Union([Type.Literal('bounce'), Type.Boolean()], {
+        default: false,
+        examples: [true, 'bounce'],
+        description: 'Use true to send the complaint to data.email or "bounce" to exercise SQS redrive for manual review.',
+      }),
+    ),
     data: Type.Ref('ComplaintFormSchema'),
   }),
   response: {
+    202: Type.Object({ success: Type.Boolean(), state: Type.String(), messageId: Type.String() }),
     400: Type.Ref('ErrorResponseModel'),
     429: Type.Ref('ErrorResponseModel'),
-    501: Type.Ref('ErrorResponseModel'),
+    503: Type.Object({ success: Type.Boolean(), state: Type.String(), error: Type.String(), message: Type.String() }),
   },
 };

@@ -3,6 +3,7 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 
 import { createServer } from '../src/config/server.config.js';
+import { sqs } from '../src/jobs/complaints/queue.js';
 import { globalErrorHandler } from '../src/middleware/errorHandler.js';
 import { registerRoutes } from '../src/routes/index.js';
 import { data } from './complaintFixture.js';
@@ -59,6 +60,7 @@ describe('rate limits', () => {
   it('shares case-insensitive email quotas across IPs and reports the tighter limit', async () => {
     const env = sinon.stub(process, 'env').value({ ...process.env, NODE_ENV: 'production', LOG_LEVEL: 'silent' });
     const clock = sinon.useFakeTimers({ toFake: ['Date'] });
+    const send = sinon.stub(sqs, 'send').rejects(new Error('Queue unavailable'));
     let app;
     try {
       app = await createServer();
@@ -90,7 +92,7 @@ describe('rate limits', () => {
         },
         {
           url: '/complaints/send',
-          status: 501,
+          status: 503,
           payload: (email, invalid = false) => ({
             data: { ...data, email: email ?? `fresh${nextIp}@example.com`, firstName: invalid ? '' : data.firstName },
           }),
@@ -151,6 +153,7 @@ describe('rate limits', () => {
       }
     } finally {
       clock.restore();
+      send.restore();
       env.restore();
       await app?.close();
     }
