@@ -25,10 +25,14 @@ async function start() {
     // Setup graceful shutdown handlers
     setupGracefulShutdown(fastify);
 
-    void startComplaintWorkers(fastify).catch((error) => {
-      complaintWorkerStartupFailed = true;
-      fastify.log.error({ err: error }, 'Failed to start complaint workers');
-    });
+    if (process.env.AWS_ACCESS_KEY_ID?.trim() && process.env.AWS_SECRET_ACCESS_KEY?.trim()) {
+      void startComplaintWorkers(fastify).catch((error) => {
+        complaintWorkerStartupFailed = true;
+        fastify.log.error({ err: error }, 'Failed to start complaint workers');
+      });
+    } else {
+      fastify.log.info('Skipping complaint worker startup because AWS environment variables are missing');
+    }
 
     // Start listening
     await fastify.listen({ host: HOST, port: PORT });

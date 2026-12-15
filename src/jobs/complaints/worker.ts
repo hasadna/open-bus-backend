@@ -57,7 +57,7 @@ function createConsumer(queueUrl: string, log: FastifyBaseLogger, acceptedCompla
     batchSize: 1,
     waitTimeSeconds: 20,
     visibilityTimeout: 60,
-    pollingWaitTimeMs: 5_000,
+    pollingWaitTimeMs: 15_000,
     authenticationErrorTimeout: 5_000,
     pollingCompleteWaitTimeMs: 45_000,
     strictReturn: true,
