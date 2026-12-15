@@ -80,6 +80,10 @@ resource "aws_mailmanager_archive" "complaints" {
   retention {
     retention_period = "THREE_MONTHS"
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # The AWS provider's native SES configuration set resource lacks archiving options.

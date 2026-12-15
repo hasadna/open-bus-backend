@@ -30,8 +30,15 @@ terraform apply
 ```
 
 Terraform creates the backend IAM credentials. It also creates an SES
-configuration set with Mail Manager archiving. To use an existing
-configuration set, set `ses_configuration_set` in `terraform.tfvars`.
+configuration set with Mail Manager archiving. For a new deployment that
+uses an existing configuration set, set `ses_configuration_set` in
+`terraform.tfvars` before the first apply.
+
+If this workspace already manages an archive, Terraform blocks a plan that
+would destroy it. Before switching to an existing configuration set,
+transfer management of the archive to a separate Terraform state or
+explicitly retain it outside Terraform. Keep the archive available for
+previously stored mail, then review the plan for the configuration-set switch.
 
 Use the Terraform outputs `backend_access_key_id`,
 `backend_secret_access_key`, and `ses_configuration_set` for the backend's
