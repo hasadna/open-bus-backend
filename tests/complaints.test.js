@@ -44,7 +44,8 @@ describe('sendComplaint', () => {
     clearComplaintQueueCache();
     sinon.restore();
   });
-  const submit = (headers = { 'idempotency-Key': uuid }, payload = { data }) => app.inject({ method: 'POST', url: '/complaints/send', headers, payload });
+  const submit = (headers = { 'idempotency-Key': uuid }, payload = { data }) =>
+    app.inject({ method: 'POST', url: '/complaints/send', headers, payload });
 
   it('fails worker startup if the dead-letter queue URL is missing', async () => {
     lookup.onSecondCall().resolves({});
@@ -171,7 +172,7 @@ describe('sendComplaint', () => {
     expect(sendMessage.callCount).to.equal(1);
   });
 
-  [undefined, 'he', 'en', 'ru', 'ar'].forEach((lang) => {
+  [undefined, 'he', 'en', 'ar'].forEach((lang) => {
     ['firstName', 'lastName'].forEach((field) => {
       it(`validates ${field} for ${lang ?? 'default Hebrew'}`, async () => {
         const multilingual = lang !== undefined && lang !== 'he';
@@ -250,7 +251,7 @@ describe('sendComplaint', () => {
   it('accepts a train with the required fields', async () => {
     const { bus, ...fields } = data;
     expect(bus).to.exist;
-    expect((await submit(undefined, { data: { ...fields, train } })).statusCode).to.equal(202);
+    expect((await submit(undefined, { data: { ...fields, transport: { dataText: 'Train', dataCode: '2' }, train } })).statusCode).to.equal(202);
   });
 
   it('rejects multiple populated transports', async () => {
@@ -267,9 +268,12 @@ describe('sendComplaint', () => {
     const { bus, ...fields } = data;
     expect(bus.raisingStation.dataCode).to.equal('123');
     const responses = await Promise.all(
-      [fields, { ...fields, train }, { ...data, eventHour: '24:00' }, { ...data, fromHour: '08:60' }].map((payload) =>
-        submit(undefined, { data: payload }),
-      ),
+      [
+        fields,
+        { ...fields, transport: { dataText: 'Train', dataCode: '2' }, train },
+        { ...data, eventHour: '24:00' },
+        { ...data, fromHour: '08:60' },
+      ].map((payload) => submit(undefined, { data: payload })),
     );
     expect(responses.map((response) => response.statusCode)).to.deep.equal([400, 202, 400, 400]);
     expect(sendMessage.callCount).to.equal(1);
@@ -318,6 +322,7 @@ describe('sendComplaint', () => {
         if (['transport', 'subject'].includes(field)) payload[field] = selection;
         else if (['startStation', 'destinationStation'].includes(field)) {
           delete payload.bus;
+          payload.transport = { dataText: 'Train', dataCode: '2' };
           payload.train = { ...train, [field]: selection };
         } else payload.bus = { ...data.bus, [field]: selection };
         const response = await submit(undefined, { data: payload });

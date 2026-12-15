@@ -4,7 +4,9 @@ import { describe, it } from 'mocha';
 
 import { swaggerConfig } from '../src/config/swagger.config.js';
 import { registerRoutes } from '../src/routes/index.js';
+import { sendComplaintSchema } from '../src/schemas/complaints.schema.js';
 import { createIssueSchema } from '../src/schemas/issues.schema.js';
+import { loadModels } from '../src/schemas/loadModels.js';
 import { isValidIsraeliId } from '../src/utils/idValidator.js';
 import { data, train } from './complaintFixture.js';
 
@@ -12,12 +14,14 @@ describe('TypeBox route schemas', () => {
   it('requires trip details to match the selected complaint transport and rejects Russian', async () => {
     const app = f({ ajv: { customOptions: { formats: { 'israeli-id': isValidIsraeliId } } } });
     try {
-      await app.register(import('@fastify/rate-limit'), { global: false });
-      registerRoutes(app);
+      loadModels(app);
+      app.post('/complaints/send', { schema: sendComplaintSchema }, (_request, reply) =>
+        reply.code(202).send({ success: true, state: 'PROCESSING', messageId: 'test' }),
+      );
       const trainData = { ...data, bus: undefined, train };
       for (const [index, [complaint, status]] of [
-        [data, 501],
-        [{ ...trainData, transport: { dataText: 'Train', dataCode: 2 } }, 501],
+        [data, 202],
+        [{ ...trainData, transport: { dataText: 'Train', dataCode: 2 } }, 202],
         [trainData, 400],
         [{ ...data, transport: { dataText: 'Train', dataCode: '2' } }, 400],
         [{ ...data, train }, 400],

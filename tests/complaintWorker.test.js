@@ -91,7 +91,7 @@ describe('complaint queue workers', () => {
     expect(sesSend.callCount).to.equal(2);
   });
 
-  for (const lang of ['he', 'en', 'ru', 'ar']) {
+  for (const lang of ['he', 'en', 'ar']) {
     it(`preserves ${lang} in the target email`, async () => {
       const queued = message({ pairKey: randomUUID(), data: { ...data, lang } });
       await processComplaintMessage(queued, log);
@@ -320,17 +320,17 @@ describe('complaint queue workers', () => {
     expect(deletion.args[1].abortSignal.aborted).to.equal(false);
   });
 
-  it('lets sqs-consumer back off polling errors and stop scheduled polling', async function () {
-    this.timeout(10_000);
+  it('lets sqs-consumer back off polling errors and stop scheduled polling', async () => {
+    const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const receive = send.withArgs(sinon.match.instanceOf(ReceiveMessageCommand)).rejects(new Error('SQS unavailable'));
     const app = f();
     try {
       await startComplaintWorkers(app);
       await new Promise((resolve) => setImmediate(resolve));
       expect(receive.callCount).to.equal(1);
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await clock.tickAsync(14_999);
       expect(receive.callCount).to.equal(1);
-      await new Promise((resolve) => setTimeout(resolve, 5_000));
+      await clock.tickAsync(1);
       expect(receive.callCount).to.equal(2);
       await app.close();
       expect(receive.callCount).to.equal(2);
