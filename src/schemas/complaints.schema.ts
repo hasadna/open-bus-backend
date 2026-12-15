@@ -102,12 +102,12 @@ export const complaintFormSchema = Type.Object(
       {
         oneOf: [
           {
-            properties: { transport: { properties: { dataCode: { enum: ['1', 1] } } } },
+            properties: { transport: { type: 'object', properties: { dataCode: { enum: ['1', 1] } } } },
             required: ['bus'],
             not: { required: ['train'] },
           },
           {
-            properties: { transport: { properties: { dataCode: { enum: ['2', 2] } } } },
+            properties: { transport: { type: 'object', properties: { dataCode: { enum: ['2', 2] } } } },
             required: ['train'],
             not: { required: ['bus'] },
           },
