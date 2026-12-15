@@ -81,7 +81,7 @@ describe('TypeBox route schemas', () => {
       const response = await app.inject({
         method: 'POST',
         url: '/complaints/send',
-        headers: { 'pair-key': '12345678-1234-4123-8123-123456789abc' },
+        headers: { 'idempotency-Key': '12345678-1234-4123-8123-123456789abc' },
         payload: {
           data: {
             firstName: 'אביבה',
