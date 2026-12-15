@@ -68,7 +68,7 @@ export const complaintFormSchema = Type.Object(
     eventDate: dateStringSchema(),
     details: Type.String({ minLength: 5, maxLength: 400 }),
     lang: Type.Optional(
-      Type.Enum(['he', 'en', 'ru', 'ar'], { type: 'string', description: 'Preferred user language; defaults to Hebrew (he) when omitted.' }),
+      Type.Enum(['he', 'en', 'ar'], { type: 'string', description: 'Preferred user language; defaults to Hebrew (he) when omitted.' }),
     ),
     transport: Type.Ref('DataCodeModel'),
     subject: Type.Ref('DataCodeModel'),
@@ -98,7 +98,22 @@ export const complaintFormSchema = Type.Object(
       { required: ['passport'], properties: { passport: { type: 'string', pattern: '\\S' } } },
       { required: ['id'], properties: { id: { type: 'string', minLength: 1 } } },
     ],
-    allOf: [{ oneOf: [{ required: ['bus'] }, { required: ['train'] }] }],
+    allOf: [
+      {
+        oneOf: [
+          {
+            properties: { transport: { properties: { dataCode: { enum: ['1', 1] } } } },
+            required: ['bus'],
+            not: { required: ['train'] },
+          },
+          {
+            properties: { transport: { properties: { dataCode: { enum: ['2', 2] } } } },
+            required: ['train'],
+            not: { required: ['bus'] },
+          },
+        ],
+      },
+    ],
   },
 );
 
