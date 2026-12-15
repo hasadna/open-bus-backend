@@ -61,12 +61,12 @@ export const complaintFormSchema = Type.Object(
     passport: Type.Optional(Type.Union([Type.String({ maxLength: 10 }), Type.Null()])),
     email: Type.String({ format: 'email', examples: ['email@gmail.com'] }),
     mobile: Type.String({ ...mobileSchema(), examples: ['050-2345678'] }),
-    ravkav: Type.Optional(Type.String({ minLength: 11, maxLength: 11, pattern: numberOnly.source })),
+    ravkav: Type.Optional(Type.String({ minLength: 9, maxLength: 11, pattern: numberOnly.source })),
     eventHour: hourStringSchema(['08:00']),
     fromHour: Type.Optional(hourStringSchema(['07:00'])),
     toHour: Type.Optional(hourStringSchema(['09:00'])),
     eventDate: dateStringSchema(),
-    details: Type.String({ minLength: 5, maxLength: 400, pattern: '^[^&<>]*$' }),
+    details: Type.String({ minLength: 5, maxLength: 400 }),
     lang: Type.Optional(
       Type.Enum(['he', 'en', 'ru', 'ar'], { type: 'string', description: 'Preferred user language; defaults to Hebrew (he) when omitted.' }),
     ),
@@ -109,7 +109,7 @@ export const sendComplaintSchema = {
   description:
     'Queues a complaint for background SES delivery. Repeat requests with the same UUID, email, and debug flag return the cached acceptance.',
   headers: Type.Object({
-    'pair-key': Type.String({ pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }),
+    'idempotency-key': Type.String({ pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' }),
   }),
   body: Type.Object({
     debug: Type.Optional(
