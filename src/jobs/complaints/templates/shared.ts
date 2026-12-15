@@ -1,4 +1,4 @@
-export const languageNames = { he: 'עברית', en: 'אנגלית', ru: 'רוסית', ar: 'ערבית' };
+export const languageNames = { he: 'עברית', en: 'אנגלית', ar: 'ערבית' };
 
 export const supportedLanguages = Object.keys(languageNames);
 
