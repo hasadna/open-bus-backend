@@ -39,6 +39,17 @@ variable "ses_configuration_set" {
 provider "aws" {
   region              = var.aws_region
   allowed_account_ids = [var.aws_account_id]
+  access_key          = local.floci ? "test" : null
+  secret_key          = local.floci ? "test" : null
+
+  dynamic "endpoints" {
+    for_each = local.floci ? ["http://127.0.0.1:4566"] : []
+    content {
+      ses = endpoints.value
+      sqs = endpoints.value
+      sts = endpoints.value
+    }
+  }
 
   default_tags {
     tags = {
@@ -51,12 +62,19 @@ provider "aws" {
 data "aws_partition" "current" {}
 
 locals {
+  floci                 = terraform.workspace == "floci"
+  archive_enabled       = !local.floci && var.ses_configuration_set == null
   ses_arn_prefix        = "arn:${data.aws_partition.current.partition}:ses:${var.aws_region}:${var.aws_account_id}"
-  ses_configuration_set = var.ses_configuration_set != null ? var.ses_configuration_set : aws_cloudformation_stack.ses_archive[0].outputs.ConfigurationSetName
+  ses_configuration_set = local.archive_enabled ? aws_cloudformation_stack.ses_archive[0].outputs.ConfigurationSetName : var.ses_configuration_set
+}
+
+resource "aws_ses_email_identity" "floci" {
+  count = local.floci ? 1 : 0
+  email = var.ses_identity
 }
 
 resource "aws_mailmanager_archive" "complaints" {
-  count = var.ses_configuration_set == null ? 1 : 0
+  count = local.archive_enabled ? 1 : 0
   name  = "open-bus-backend-dev-archive"
 
   retention {
@@ -66,7 +84,7 @@ resource "aws_mailmanager_archive" "complaints" {
 
 # The AWS provider's native SES configuration set resource lacks archiving options.
 resource "aws_cloudformation_stack" "ses_archive" {
-  count = var.ses_configuration_set == null ? 1 : 0
+  count = local.archive_enabled ? 1 : 0
   name  = "open-bus-backend-dev-ses-archive"
 
   template_body = jsonencode({
@@ -103,7 +121,8 @@ resource "aws_sqs_queue" "complaints" {
 }
 
 resource "aws_iam_policy" "backend" {
-  name = "open-bus-backend-dev"
+  count = local.floci ? 0 : 1
+  name  = "open-bus-backend-dev"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -140,33 +159,56 @@ resource "aws_iam_policy" "backend" {
 }
 
 resource "aws_iam_user" "backend" {
-  name = "open-bus-backend-dev"
+  count = local.floci ? 0 : 1
+  name  = "open-bus-backend-dev"
 }
 
 resource "aws_iam_user_policy_attachment" "backend" {
-  user       = aws_iam_user.backend.name
-  policy_arn = aws_iam_policy.backend.arn
+  count      = local.floci ? 0 : 1
+  user       = aws_iam_user.backend[0].name
+  policy_arn = aws_iam_policy.backend[0].arn
 }
 
 resource "aws_iam_access_key" "backend" {
-  user = aws_iam_user.backend.name
+  count = local.floci ? 0 : 1
+  user  = aws_iam_user.backend[0].name
+}
+
+moved {
+  from = aws_iam_policy.backend
+  to   = aws_iam_policy.backend[0]
+}
+
+moved {
+  from = aws_iam_user.backend
+  to   = aws_iam_user.backend[0]
+}
+
+moved {
+  from = aws_iam_user_policy_attachment.backend
+  to   = aws_iam_user_policy_attachment.backend[0]
+}
+
+moved {
+  from = aws_iam_access_key.backend
+  to   = aws_iam_access_key.backend[0]
 }
 
 output "backend_access_key_id" {
   description = "Set AWS_ACCESS_KEY_ID to this value in the dev backend environment."
-  value       = aws_iam_access_key.backend.id
+  value       = one(aws_iam_access_key.backend[*].id)
   sensitive   = true
 }
 
 output "backend_secret_access_key" {
   description = "Set AWS_SECRET_ACCESS_KEY to this value in the dev backend environment."
-  value       = aws_iam_access_key.backend.secret
+  value       = one(aws_iam_access_key.backend[*].secret)
   sensitive   = true
 }
 
 output "backend_policy_arn" {
   description = "ARN of the policy attached to the dev backend IAM user."
-  value       = aws_iam_policy.backend.arn
+  value       = one(aws_iam_policy.backend[*].arn)
 }
 
 output "ses_configuration_set" {
