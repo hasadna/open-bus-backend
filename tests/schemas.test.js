@@ -6,8 +6,38 @@ import { swaggerConfig } from '../src/config/swagger.config.js';
 import { registerRoutes } from '../src/routes/index.js';
 import { createIssueSchema } from '../src/schemas/issues.schema.js';
 import { isValidIsraeliId } from '../src/utils/idValidator.js';
+import { data, train } from './complaintFixture.js';
 
 describe('TypeBox route schemas', () => {
+  it('requires trip details to match the selected complaint transport and rejects Russian', async () => {
+    const app = f({ ajv: { customOptions: { formats: { 'israeli-id': isValidIsraeliId } } } });
+    try {
+      await app.register(import('@fastify/rate-limit'), { global: false });
+      registerRoutes(app);
+      const trainData = { ...data, bus: undefined, train };
+      for (const [index, [complaint, status]] of [
+        [data, 501],
+        [{ ...trainData, transport: { dataText: 'Train', dataCode: 2 } }, 501],
+        [trainData, 400],
+        [{ ...data, transport: { dataText: 'Train', dataCode: '2' } }, 400],
+        [{ ...data, train }, 400],
+        [{ ...data, transport: { dataText: 'Other', dataCode: '3' } }, 400],
+        [{ ...data, lang: 'ru' }, 400],
+      ].entries()) {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/complaints/send',
+          remoteAddress: `192.0.2.${index + 1}`,
+          headers: { 'idempotency-key': '12345678-1234-4123-8123-123456789abc' },
+          payload: { data: complaint },
+        });
+        expect(response.statusCode).to.equal(status);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   it('registers model references and generates Swagger documentation', async () => {
     const app = f({ ajv: { customOptions: { formats: { 'israeli-id': isValidIsraeliId } } } });
     try {
