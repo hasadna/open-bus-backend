@@ -1,0 +1,9 @@
+name: open-bus-backend
+
+services:
+  floci:
+    image: floci/floci:2.7.0
+    ports:
+      - '127.0.0.1:4566:4566'
+    environment:
+      FLOCI_BASE_URL: http://127.0.0.1:4566
