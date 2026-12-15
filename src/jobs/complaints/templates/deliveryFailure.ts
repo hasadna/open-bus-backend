@@ -11,11 +11,6 @@ const failureCopy = {
     message: 'We could not confirm that your complaint was delivered to the Ministry of Transport.',
     reference: 'Complaint reference',
   },
-  ru: {
-    subject: 'Не удалось подтвердить доставку обращения Open Bus',
-    message: 'Не удалось подтвердить, что ваше обращение было доставлено в Министерство транспорта.',
-    reference: 'Идентификатор обращения',
-  },
   ar: {
     subject: 'تعذّر تأكيد تسليم الشكوى عبر Open Bus',
     message: 'لم نتمكن من تأكيد تسليم شكواك إلى وزارة المواصلات.',
@@ -26,7 +21,6 @@ const failureCopy = {
 const testFailureCopy = {
   he: { subject: 'בדיקת שליחת הפנייה דרך Open Bus נכשלה', message: 'זוהי הודעת כשל מבדיקת שליחה מדומה.' },
   en: { subject: 'Open Bus complaint delivery test failed', message: 'This failure notification is part of a simulated delivery test.' },
-  ru: { subject: 'Проверка отправки обращения Open Bus завершилась ошибкой', message: 'Это уведомление об ошибке в рамках тестовой отправки.' },
   ar: { subject: 'فشل اختبار إرسال الشكوى عبر Open Bus', message: 'إشعار الفشل هذا جزء من اختبار إرسال محاكى.' },
 };
 

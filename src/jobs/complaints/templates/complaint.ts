@@ -82,7 +82,7 @@ export function complaintTemplate(data: ComplaintData) {
       fields.map<DisplayField>(([label, value, ltr]) => [label, displayValue(value), ltr]).filter(([, value]) => value !== ''),
     ])
     .filter(([, fields]) => fields.length);
-  const subject = generatedTitle;
+  const subject = generatedTitle.replace(/\s+/gu, ' ').trim();
   const text = sections
     .map(([title, fields]) => `${title}\n${fields.map(([label, value]) => (label ? `${label}: ${value}` : value)).join('\n')}`)
     .join('\n\n');
