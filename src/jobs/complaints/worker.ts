@@ -12,7 +12,7 @@ import { getComplaintQueueUrl, sqs } from './queue.js';
 
 const models = { DataCodeModel: dataCodeModel, BusSchema: busSchema, TrainSchema: trainSchema, ComplaintFormSchema: complaintFormSchema };
 const queuedComplaintSchema = Type.Object({
-  pairKey: sendComplaintSchema.headers.properties['pair-key'],
+  pairKey: sendComplaintSchema.headers.properties['idempotency-key'],
   data: Type.Ref('ComplaintFormSchema'),
   debug: sendComplaintSchema.body.properties.debug,
 });

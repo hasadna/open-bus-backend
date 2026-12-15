@@ -12,7 +12,7 @@ export function clearComplaintStatusCache() {
 }
 
 export async function sendComplaint(request: FastifyRequest<{ Body: ComplaintBody; Headers: ComplaintHeaders }>, reply: FastifyReply) {
-  const pairKey = request.headers['pair-key'];
+  const pairKey = request.headers['idempotency-key'];
   const data = request.body.data;
   const email = data.email;
 

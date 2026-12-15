@@ -128,7 +128,7 @@ Complaint data requires `firstName`, `lastName`, `email`, `mobile`, `eventHour`,
 
 Complaint bodies accept optional `data.lang`: `he`, `en`, `ru`, or `ar` (Hebrew when omitted). Unsupported values return `400`. Complaint emails always use Hebrew labels and include the user's preferred language; submitted titles and descriptions are preserved as written. Complaint emails include HTML and plain-text versions.
 
-- `POST /complaints/send` ? Requires a `pair-key` UUID header and a validated complaint body. Enqueues the complaint in SQS and returns `202 { success: true, state: "PROCESSING", messageId }` once SQS accepts it. Returns `503` if enqueueing fails. The HTTP handler never calls SES. This replaces the synchronous `200 SENT` / `502 FAILED` delivery responses; there is no delivery-status endpoint.
+- `POST /complaints/send` ? Requires a `idempotency-Key` UUID header and a validated complaint body. Enqueues the complaint in SQS and returns `202 { success: true, state: "PROCESSING", messageId }` once SQS accepts it. Returns `503` if enqueueing fails. The HTTP handler never calls SES. This replaces the synchronous `200 SENT` / `502 FAILED` delivery responses; there is no delivery-status endpoint.
 
 Duplicate submissions share the enqueue result and return the same acceptance for up to one hour or 1,000 cached entries per server process. Identity uses the normalized UUID, email, and debug flag. Enqueue failures clear the cached attempt so callers can retry. This cache does not survive restarts or span server instances.
 

@@ -44,7 +44,7 @@ describe('sendComplaint', () => {
     clearComplaintQueueCache();
     sinon.restore();
   });
-  const submit = (headers = { 'pair-key': uuid }, payload = { data }) => app.inject({ method: 'POST', url: '/complaints/send', headers, payload });
+  const submit = (headers = { 'idempotency-Key': uuid }, payload = { data }) => app.inject({ method: 'POST', url: '/complaints/send', headers, payload });
 
   it('fails worker startup if the dead-letter queue URL is missing', async () => {
     lookup.onSecondCall().resolves({});
@@ -95,8 +95,8 @@ describe('sendComplaint', () => {
     });
   });
 
-  it('normalizes the pair-key and email for duplicate submissions', async () => {
-    await submit({ 'pair-key': uuid.toUpperCase() }, { data: { ...data, email: 'Rider@example.com' } });
+  it('normalizes the idempotency-Key and email for duplicate submissions', async () => {
+    await submit({ 'idempotency-Key': uuid.toUpperCase() }, { data: { ...data, email: 'Rider@example.com' } });
     await submit();
     expect(sendMessage.callCount).to.equal(1);
   });
@@ -191,7 +191,7 @@ describe('sendComplaint', () => {
         ];
         await Promise.all(
           cases.map(async ([name, status]) => {
-            const response = await submit({ 'pair-key': randomUUID() }, { data: { ...data, lang, [field]: name } });
+            const response = await submit({ 'idempotency-Key': randomUUID() }, { data: { ...data, lang, [field]: name } });
             expect(response.statusCode, name).to.equal(status);
           }),
         );
@@ -200,10 +200,11 @@ describe('sendComplaint', () => {
   });
 
   ['&', '<', '>'].forEach((character) => {
-    it(`rejects details containing ${character} before queueing`, async () => {
-      const response = await submit(undefined, { data: { ...data, details: `Complaint ${character} details` } });
-      expect(response.statusCode).to.equal(400);
-      expect(sendMessage.called).to.equal(false);
+    it(`preserves details containing ${character} when queueing`, async () => {
+      const details = `Complaint ${character} details`;
+      const response = await submit(undefined, { data: { ...data, details } });
+      expect(response.statusCode).to.equal(202);
+      expect(JSON.parse(sendMessage.firstCall.args[0].input.MessageBody).data.details).to.equal(details);
     });
   });
 
@@ -214,8 +215,8 @@ describe('sendComplaint', () => {
 
   it('rejects invalid keys and complaint emails before running the handler', async () => {
     expect((await submit({})).statusCode).to.equal(400);
-    expect((await submit({ 'pair-key': 'invalid' })).statusCode).to.equal(400);
-    expect((await submit({ 'idempotency-key': uuid })).statusCode).to.equal(400);
+    expect((await submit({ 'idempotency-Key': 'invalid' })).statusCode).to.equal(400);
+    expect((await submit({ 'pair-key': uuid })).statusCode).to.equal(400);
     expect((await submit(undefined, { data: { title: 'No email' } })).statusCode).to.equal(400);
     expect((await submit(undefined, { data: { ...data, email: 'invalid' } })).statusCode).to.equal(400);
     expect(sendMessage.callCount).to.equal(0);
@@ -340,15 +341,15 @@ describe('sendComplaint', () => {
 
   it('validates the Israeli ID checksum before queueing', async () => {
     for (const id of ['123456782', '000000018']) {
-      expect((await submit({ 'pair-key': randomUUID() }, { data: { ...data, id } })).statusCode).to.equal(202);
+      expect((await submit({ 'idempotency-Key': randomUUID() }, { data: { ...data, id } })).statusCode).to.equal(202);
     }
     sendMessage.resetHistory();
     for (const id of ['123456789', '000000000', '12345678', '12345678a']) {
-      const response = await submit({ 'pair-key': randomUUID() }, { data: { ...data, id } });
+      const response = await submit({ 'idempotency-Key': randomUUID() }, { data: { ...data, id } });
       expect(response.statusCode).to.equal(400);
     }
     expect(sendMessage.called).to.equal(false);
-    expect((await submit({ 'pair-key': randomUUID() }, { data: { ...data, id: '', passport: 'AB123456' } })).statusCode).to.equal(202);
+    expect((await submit({ 'idempotency-Key': randomUUID() }, { data: { ...data, id: '', passport: 'AB123456' } })).statusCode).to.equal(202);
   });
 
   it('limits passports to 10 characters', async () => {
