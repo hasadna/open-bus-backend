@@ -70,7 +70,7 @@ describe('rate limits', () => {
 
       let nextIp = 1;
       const submit = (url, payload, remoteAddress = `192.0.2.${nextIp++}`) =>
-        app.inject({ method: 'POST', url, payload, remoteAddress, headers: { 'pair-key': '12345678-1234-4123-8123-123456789abc' } });
+        app.inject({ method: 'POST', url, payload, remoteAddress, headers: { 'idempotency-Key': '12345678-1234-4123-8123-123456789abc' } });
       const routes = [
         {
           url: '/issues/create',
@@ -103,7 +103,7 @@ describe('rate limits', () => {
           method: 'POST',
           url,
           payload: payload('fallback@example.com'),
-          headers: { 'x-test-remove-ip-reset': '1', 'pair-key': '12345678-1234-4123-8123-123456789abc' },
+          headers: { 'x-test-remove-ip-reset': '1', 'idempotency-Key': '12345678-1234-4123-8123-123456789abc' },
         });
         expect(withoutIpReset.statusCode).to.equal(status);
         expect(withoutIpReset.headers).to.include({ 'x-ratelimit-remaining': '4', 'x-ratelimit-reset': '60' });
