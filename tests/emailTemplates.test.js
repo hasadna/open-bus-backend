@@ -6,7 +6,7 @@ import { deliveryFailureTemplate } from '../src/jobs/complaints/templates/delive
 import { resolveLanguage } from '../src/jobs/complaints/templates/shared.js';
 
 describe('email templates', () => {
-  const names = { he: 'עברית', en: 'אנגלית', ru: 'רוסית', ar: 'ערבית' };
+  const names = { he: 'עברית', en: 'אנגלית', ar: 'ערבית' };
   for (const [lang, name] of Object.entries(names)) {
     it(`keeps complaints Hebrew and shows the ${lang} preference`, () => {
       for (const transport of ['bus', 'train', 'taxi']) {
@@ -65,8 +65,19 @@ describe('email templates', () => {
   it('defaults missing or invalid language to Hebrew and accepts the next valid fallback', () => {
     expect(resolveLanguage()).to.equal('he');
     expect(resolveLanguage('invalid')).to.equal('he');
-    expect(resolveLanguage('invalid', 'ru')).to.equal('ru');
+    expect(resolveLanguage('ru')).to.equal('he');
+    expect(resolveLanguage('invalid', 'ar')).to.equal('ar');
     expect(complaintTemplate({ title: 'Test', bus: {} }).text).to.include('שפת הפונה: עברית');
     expect(deliveryFailureTemplate('email-123').html).to.include('lang="he"');
+  });
+
+  it('renders a single-line subject while preserving submitted text in the body', () => {
+    const result = complaintTemplate({
+      firstName: 'First\nName',
+      subject: { dataText: 'Late\r\n  bus', dataCode: '2' },
+      bus: { lineNumberText: '42\tA' },
+    });
+    expect(result.subject).to.equal('First Name - Late bus קו 42 A');
+    expect(result.text).to.include('Late\r\n  bus');
   });
 });
